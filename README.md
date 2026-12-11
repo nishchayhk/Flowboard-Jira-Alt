@@ -1,6 +1,8 @@
 # Flowboard
 
-A self-hosted MERN project management platform inspired by agile issue trackers. Manage workspaces, projects, Kanban boards, backlogs, sprints and team collaboration from a responsive React application.
+A self-hosted MERN project management platform inspired by agile issue trackers. Flowboard provides workspaces, projects, Kanban boards, backlogs, sprints, issue tracking and team collaboration in a responsive React application.
+
+Use the Docker Compose setup for the fastest local experience. Use the manual setup when you need to run the React and API processes independently.
 
 ## Features
 
@@ -19,7 +21,7 @@ A self-hosted MERN project management platform inspired by agile issue trackers.
 
 Requirements: Docker Desktop with Compose V2, internet access for images and npm packages, free local ports 5173 and 4000.
 
-PowerShell from the extracted `flowboard` directory:
+PowerShell commands below run from the repository root:
 
 ```powershell
 Copy-Item .env.example .env
