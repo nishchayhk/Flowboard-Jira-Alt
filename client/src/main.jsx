@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { io } from "socket.io-client";
 import {
@@ -236,6 +242,8 @@ function Modal({ title, close, children, wide = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     ref.current?.focus();
     function key(e) {
       if (e.key === "Escape") close();
@@ -258,6 +266,7 @@ function Modal({ title, close, children, wide = false }) {
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("keydown", key);
+      document.body.style.overflow = previousOverflow;
       previous?.focus();
     };
   }, [close]);
@@ -321,7 +330,7 @@ function WorkspaceApp({ session, logout }) {
     },
     [token, logout],
   );
-  const showError = (e) => setError(e.message);
+  const showError = useCallback((e) => setError(e.message), []);
   const loadWorkspaces = useCallback(async () => {
     const ws = await api("/workspaces");
     setWorkspaces(ws);
@@ -385,18 +394,22 @@ function WorkspaceApp({ session, logout }) {
   const manage = ["owner", "admin"].includes(role);
   const base = `/projects/${pid}`;
   const issues = data?.issues || [];
-  const visible = issues.filter(
-    (i) =>
-      (!query ||
-        `${data.project.key}-${i.number} ${i.title} ${i.description}`
-          .toLowerCase()
-          .includes(query.toLowerCase())) &&
-      (priority === "all" || i.priority === priority) &&
-      (sprintFilter === "all" ||
-        (sprintFilter === "backlog"
-          ? !i.sprint
-          : getId(i.sprint) === sprintFilter)),
-  );
+  const visible = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    const projectKey = data?.project?.key || "";
+    return issues.filter(
+      (i) =>
+        (!search ||
+          `${projectKey}-${i.number} ${i.title} ${i.description || ""}`
+            .toLowerCase()
+            .includes(search)) &&
+        (priority === "all" || i.priority === priority) &&
+        (sprintFilter === "all" ||
+          (sprintFilter === "backlog"
+            ? !i.sprint
+            : getId(i.sprint) === sprintFilter)),
+    );
+  }, [issues, data, query, priority, sprintFilter]);
   async function mutate(path, method, body) {
     const result = await api(path, method, body);
     await refresh(pid);
@@ -1140,10 +1153,20 @@ function IssueForm({ initial, status, data, manage, api, base, save, remove }) {
     [comment, setComment] = useState("");
   const path = initial ? `${base}/issues/${initial._id}/comments` : null;
   useEffect(() => {
-    if (path)
-      api(path)
-        .then(setComments)
-        .catch((e) => setError(e.message));
+    if (!path) return undefined;
+    let active = true;
+    setComments([]);
+    setError("");
+    api(path)
+      .then((items) => {
+        if (active) setComments(items);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [path, api]);
   async function run(fn) {
     setBusy(true);
